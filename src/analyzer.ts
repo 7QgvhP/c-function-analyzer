@@ -2884,7 +2884,7 @@ function buildResult(
 /**
  * C言語コードを解析し、カーソル行にある関数情報を抽出します。
  *
- * 解析は以下の5フェーズで構成されます（詳細は docs/analysis_spec.md を参照）。
+ * 解析は以下の5フェーズで構成されます（詳細は docs/architecture.md の「解析処理の詳細」を参照）。
  *   1. ファイルスコープのシンボル収集 (collectFileScopeSymbols)
  *   2. カーソル位置の関数同定         (findFunctionAtCursor)
  *   3. 関数シグネチャの解析           (parseSignature)
