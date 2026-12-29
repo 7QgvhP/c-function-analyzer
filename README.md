@@ -42,4 +42,4 @@ code --install-extension c-function-analyzer-X.Y.Z.vsix
 
 ## ライセンス
 
-ライセンスは定めていない（LICENSE ファイルはない）。
+[MIT ライセンス](LICENSE)で公開している。配布物に含まれる第三者のソフトウェアのライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に示す。
