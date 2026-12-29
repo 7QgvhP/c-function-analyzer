@@ -12,7 +12,7 @@
  * VS Code API には触れないため、ヘッドレス環境でテストできます。
  */
 import Parser = require('web-tree-sitter');
-import { findFunctionAtCursor } from './analyzer';
+import { collapseSpaces, findFunctionAtCursor } from './analyzer';
 
 /** 1つのラベルに表示する最大文字数（超えた分は省略します） */
 export const MAX_LABEL_LENGTH = 40;
@@ -669,7 +669,7 @@ function preprocConditionText(statement: Parser.SyntaxNode): string {
     const directive = statement.child(0);
     const name = statement.childForFieldName('name') || statement.childForFieldName('condition');
     const keyword = directive ? directive.text : '#if';
-    return truncate(`${keyword} ${name ? collapse(textWithoutComments(name)) : ''}`.trim());
+    return truncate(`${keyword} ${name ? collapseSpaces(textWithoutComments(name)) : ''}`.trim());
 }
 
 /**
@@ -681,7 +681,7 @@ function preprocConditionText(statement: Parser.SyntaxNode): string {
  * @returns 表示用の文字列
  */
 function label(node: Parser.SyntaxNode): string {
-    return truncate(collapse(textWithoutComments(node)));
+    return truncate(collapseSpaces(textWithoutComments(node)));
 }
 
 /**
@@ -707,16 +707,6 @@ function textWithoutComments(node: Parser.SyntaxNode): string {
         }
     });
     return characters.join('');
-}
-
-/**
- * 連続する空白を1つにまとめ、前後の空白を取り除きます。
- *
- * @param text 対象のテキスト
- * @returns 整形後のテキスト
- */
-function collapse(text: string): string {
-    return text.replace(/\s+/g, ' ').trim();
 }
 
 /**

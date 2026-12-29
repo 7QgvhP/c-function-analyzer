@@ -12,7 +12,9 @@ import {
     AnalysisResult,
     DefinitionInfo,
     FunctionInfo,
+    MACRO_TYPE,
     SourcePosition,
+    UNKNOWN_TYPE,
     VariableInfo
 } from './analyzer';
 import { diagnoseDefinition, EditorSignals, LookupRecord } from './definitionDiagnosis';
@@ -53,12 +55,6 @@ interface Resolution {
     /** 候補が複数あったか */
     ambiguous: boolean;
 }
-
-/** 型名を特定できなかった項目に表示する文字列（analyzer.ts と揃える） */
-const UNKNOWN_TYPE = '(推定)';
-
-/** マクロの項目の型名欄に表示する文字列（analyzer.ts と揃える） */
-const MACRO_TYPE = 'MACRO';
 
 /**
  * 解析結果の各項目について、定義位置を解決して情報を埋めます。

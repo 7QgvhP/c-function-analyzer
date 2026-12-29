@@ -76,36 +76,6 @@ export interface VariableInfo {
     direction?: 'input' | 'output';
 }
 
-/** インクルードファイルの解決結果 */
-export interface ResolvedInclude {
-    /** 解析済みのAST */
-    tree: Parser.Tree;
-    /** 実際に読み込んだファイルのパス（定義位置の filePath として使用されます） */
-    filePath: string;
-    /**
-     * 同名のファイルが探索対象に複数存在したかどうか。
-     * true の場合、このファイル由来の定義には「候補が複数ある」印が付きます。
-     */
-    ambiguous?: boolean;
-}
-
-/**
- * `#include "..."` を解決してASTを返すインターフェースです。
- *
- * ファイルの読み込みは環境依存の処理であるため、実装は拡張機能ホスト側
- * （`includeResolver.ts`）が提供し、解析ロジックからは注入して使用します。
- */
-export interface IncludeResolver {
-    /**
-     * インクルードパスを解決します。
-     *
-     * @param includePath `#include "..."` に記述されたパス（例: `config.h`, `sub/types.h`）
-     * @param fromFilePath そのインクルードが記述されているファイルのパス
-     * @returns 解決できた場合はASTとファイルパス、できなければ null
-     */
-    resolve(includePath: string, fromFilePath?: string): ResolvedInclude | null;
-}
-
 /** 呼び出し関数・マクロ関数の情報 */
 export interface FunctionInfo {
     /** 表示名（マクロ関数を含む） */
@@ -244,9 +214,6 @@ interface FileScopeSymbols {
     typeAliases: Map<string, string>;
 }
 
-/** インクルードを辿る深さの上限（循環や過剰な探索を防ぐ） */
-export const MAX_INCLUDE_DEPTH = 8;
-
 /**
  * 定義が見つからず、型を特定できなかった場合に型名欄へ表示する文字列です。
  *
@@ -254,14 +221,14 @@ export const MAX_INCLUDE_DEPTH = 8;
  * 変数か関数か、マクロかどうかは所属するセクションで判別できるため、
  * 型名欄では「型が分からない」ことだけを示します。
  */
-const UNKNOWN_TYPE = '(推定)';
+export const UNKNOWN_TYPE = '(推定)';
 
 /**
  * マクロの項目の型名欄に表示する文字列。
  *
  * 実際の型ではないため、`int` などの型名と区別できるよう大文字にしています。
  */
-const MACRO_TYPE = 'MACRO';
+export const MACRO_TYPE = 'MACRO';
 
 /** フェーズ3: 関数シグネチャの解析結果 */
 interface SignatureInfo {
@@ -427,7 +394,7 @@ function normalizeComment(text: string): string {
  * @param text 対象のテキスト
  * @returns 整形後のテキスト
  */
-function collapseSpaces(text: string): string {
+export function collapseSpaces(text: string): string {
     return text.replace(/\s+/g, ' ').trim();
 }
 
@@ -1450,10 +1417,12 @@ function collectStructMembersInto(
         }
 
         // field_declaration は declaration と同じ構造（type + declarator）のため共通処理を使う
-        const before = new Set(members.keys());
+        // 既存のメンバ名は、無名でない入れ子構造体がある場合にだけ必要になる
+        // （メンバ数の2乗に比例するコピーを避けるため、必要なときだけ作る）
+        const before = nestedBody ? new Set(members.keys()) : null;
         collectDeclaredVars(child, members, origin);
 
-        if (!nestedBody) {
+        if (!nestedBody || !before) {
             continue;
         }
         // struct { int inner; } nest; のように名前付きの場合は、その名前に中身を持たせる
@@ -1638,43 +1607,6 @@ function collectFileScopeSymbols(
         structs: collectStructDefinitions(rootNode, origin),
         typeAliases: collectTypeAliases(rootNode)
     };
-}
-
-export function extractIncludePaths(rootNode: Parser.SyntaxNode): string[] {
-    const includePaths: string[] = [];
-
-    walk(rootNode, (node) => {
-        if (node.type !== 'preproc_include') {
-            return;
-        }
-        const pathNode = node.childForFieldName('path');
-        // system_lib_string（<stdio.h>）はシステムインクルードのため対象外
-        if (!pathNode || pathNode.type !== 'string_literal') {
-            return;
-        }
-        // 前後のダブルクォートを取り除く
-        const raw = pathNode.text;
-        const inner = raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')
-            ? raw.slice(1, -1)
-            : raw;
-        if (inner) {
-            includePaths.push(inner);
-        }
-    });
-
-    return includePaths;
-}
-
-/**
- * AST から構造体・共用体の定義名を取り出します。
- *
- * インクルード探索の診断で「探索されないヘッダにどの型定義があるか」を示すために使います。
- *
- * @param rootNode ASTのルートノード
- * @returns 定義されている型名の一覧（`struct Config`、typedef 名など）
- */
-export function listStructDefinitionNames(rootNode: Parser.SyntaxNode): string[] {
-    return [...collectStructDefinitions(rootNode).keys()];
 }
 
 /** 型指定子・型修飾子として現れるC言語のキーワード */
@@ -2010,6 +1942,46 @@ function isTypeMacroValue(
 }
 
 /**
+ * ツリーごとの `typedef` の別名の一覧（名前の判定を繰り返す際の再走査を避けるため）。
+ *
+ * ツリーが破棄されれば一緒に回収されるよう、`WeakMap` で保持します。
+ */
+const typeAliasCache = new WeakMap<Parser.Tree, Map<string, string>>();
+
+/** ツリーごとのマクロ定義の一覧（`typeAliasCache` と同じ目的） */
+const macroCache = new WeakMap<Parser.Tree, Map<string, MacroDefinition>>();
+
+/**
+ * ツリーの `typedef` の別名を返します（同じツリーでは1度しか収集しません）。
+ *
+ * @param tree 対象のAST
+ * @returns 別名 → 元の型名
+ */
+function typeAliasesOf(tree: Parser.Tree): Map<string, string> {
+    let aliases = typeAliasCache.get(tree);
+    if (!aliases) {
+        aliases = collectTypeAliases(tree.rootNode);
+        typeAliasCache.set(tree, aliases);
+    }
+    return aliases;
+}
+
+/**
+ * ツリーのマクロ定義を返します（同じツリーでは1度しか収集しません）。
+ *
+ * @param tree 対象のAST
+ * @returns マクロ名 → 定義
+ */
+function macrosOf(tree: Parser.Tree): Map<string, MacroDefinition> {
+    let macros = macroCache.get(tree);
+    if (!macros) {
+        macros = collectMacros(tree.rootNode);
+        macroCache.set(tree, macros);
+    }
+    return macros;
+}
+
+/**
  * 名前が、同じファイル内で型として定義されているかを判定します。
  *
  * @param name 判定する名前
@@ -2023,10 +1995,10 @@ function isTypeNameInFile(name: string, tree: Parser.Tree, visited: Set<string>)
     }
     visited.add(name);
 
-    if (collectTypeAliases(tree.rootNode).has(name)) {
+    if (typeAliasesOf(tree).has(name)) {
         return true;
     }
-    const macro = collectMacros(tree.rootNode).get(name);
+    const macro = macrosOf(tree).get(name);
     if (macro && macro.kind === 'macro' && macro.value) {
         return isTypeMacroValue(macro.value, tree, visited);
     }

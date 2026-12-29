@@ -233,6 +233,30 @@ export function diagnoseDefinition(
  * @returns include エラーの一覧
  */
 export function findIncludeErrors(diagnostics: SignalDiagnostic[]): SignalDiagnostic[] {
+    // 項目ごとに同じ一覧を走査し直さないよう、同じ配列に対する結果は保持する
+    const cached = includeErrorCache.get(diagnostics);
+    if (cached) {
+        return cached;
+    }
+    const found = scanIncludeErrors(diagnostics);
+    includeErrorCache.set(diagnostics, found);
+    return found;
+}
+
+/**
+ * エラー・警告の一覧ごとの include エラー（`findIncludeErrors` の結果を使い回すため）。
+ *
+ * 解析が終われば一覧ごと回収されるよう、`WeakMap` で保持します。
+ */
+const includeErrorCache = new WeakMap<SignalDiagnostic[], SignalDiagnostic[]>();
+
+/**
+ * 一覧を走査して include エラーを取り出します。
+ *
+ * @param diagnostics エラー・警告の一覧
+ * @returns include エラーの一覧
+ */
+function scanIncludeErrors(diagnostics: SignalDiagnostic[]): SignalDiagnostic[] {
     return diagnostics.filter(d => matches(d, 'includeError'));
 }
 
