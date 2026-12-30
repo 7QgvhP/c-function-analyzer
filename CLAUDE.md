@@ -27,7 +27,6 @@ npm run compile    # ビルド（dist/extension.js を生成）
 - コメントは日本語。UI の文言・メッセージも日本語。
 - 解析ロジックと Webview の HTML 生成は VS Code API に依存させず、テストできるようにする。
 - 解析の振る舞いを変えたときは、`docs/spec.md` と、`docs/architecture.md` の「解析処理の詳細」を同じ作業で更新する。
-- `CHANGELOG.md` の箇条書きは `*` で、文体は「です・ます」。
 
 ## バージョンの記録場所
 リリースのときに、次をすべて同じコミットで更新する。
