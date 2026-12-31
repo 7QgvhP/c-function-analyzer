@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     E[extension.ts<br/>コマンド・進捗表示] --> MR[macroRepair.ts<br/>パース崩れの修復]
-    MR --> TS[web-tree-sitter<br/>C 言語 WASM]
+    MR --> TS[web-tree-sitter<br/>C言語 WASM]
     E --> AN[analyzer.ts<br/>関数の解析・分類]
     AN --> DR[definitionResolver.ts<br/>定義位置の解決]
     DR --> VS[(VS Code の定義プロバイダ<br/>C/C++ 拡張)]
@@ -50,7 +50,7 @@ flowchart LR
 | 依存 | 用途 |
 |---|---|
 | `web-tree-sitter`（`0.20.8`。実行時の唯一の依存） | C ソースの構文解析（[ADR 0002](adr/0002-use-tree-sitter.md)） |
-| `tree-sitter-wasms`（開発用） | C 言語パーサーの WASM の供給元（`scripts/copy-wasm.js` でコピー） |
+| `tree-sitter-wasms`（開発用） | C言語パーサーの WASM の供給元（`scripts/copy-wasm.js` でコピー） |
 | VS Code の定義プロバイダ（C/C++ 拡張） | 定義位置の解決（[ADR 0003](adr/0003-definition-via-vscode-provider.md)） |
 | 開発用: TypeScript、esbuild、`@types/vscode`、`@types/node` | ビルドと型 |
 
@@ -856,7 +856,7 @@ Webview には `default-src 'none'` を基本とする CSP を設定し、`<styl
 
 ### 除外ブラックリスト (`EXCLUDE_LIST`)
 
-グローバル変数の自動判定時、以下の C 言語標準予約語やシステムマクロは自動的に除外される。
+グローバル変数の自動判定時、以下の C言語標準予約語やシステムマクロは自動的に除外される。
 - `NULL`, `TRUE`, `FALSE`, `true`, `false`
 - `stdin`, `stdout`, `stderr`
 - `sizeof`, `countof`
